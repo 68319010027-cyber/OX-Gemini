@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe (OX) - Vibe Coding</title>
+
+    <style>
+        /* --- CSS (style.css) - ฟ้าพาสเทลและ Modal --- */
+
+        :root {
+            --pastel-blue: #ADD8E6;
+            --dark-text: #333;
+            --board-color: #79B8D8;
+            --cell-color: #E0FFFF; /* Azure Pale */
+            --hover-color: #B0E0E6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: sans-serif;
+        }
+
+        body {
+            background-color: var(--pastel-blue);
+            color: var(--dark-text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            color: var(--dark-text);
+        }
+
+        /* --- ปุ่มตั้งค่าและปุ่มเริ่มใหม่ --- */
+
+        .screen {
+            transition: opacity 0.5s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .setting-button, .difficulty-button, .reset-button, #modal-new-game {
+            background-color: var(--board-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 5px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s, transform 0.1s;
+            width: 100%;
+            max-width: 250px;
+            display: block;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .difficulty-button {
+            margin: 8px auto; /* แยกปุ่มระดับความยากคนละบรรทัด */
+        }
+
+        .setting-button:hover, .difficulty-button:hover, .reset-button:hover, #modal-new-game:hover {
+            background-color: #5F9EA0; 
+            transform: translateY(-2px);
+        }
+
+        .setting-button:active, .difficulty-button:active, .reset-button:active, #modal-new-game:active {
+            transform: translateY(0);
+        }
+        
+        .difficulty-button.selected {
+            border: 3px solid #105a80;
+        }
+
+        .mt-20 {
+            margin-top: 20px;
+        }
+
+        /* --- กระดานเกม --- */
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 5px;
+            width: 300px;
+            height: 300px;
+            margin: 20px auto;
+            background-color: var(--board-color);
+            border-radius: 10px;
+            padding: 5px;
+        }
+
+        .cell {
+            background-color: var(--cell-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background-color 0.2s;
+            user-select: none;
+        }
+
+        .cell:not(:empty) {
+            cursor: default;
+        }
+
+        .cell:empty:hover {
+            background-color: var(--hover-color);
+        }
+
+        .cell.win {
+            background-color: #FFA07A; 
+            color: white;
+        }
+
+        #status-message {
+            font-size: 18px;
+            font-weight: bold;
+            min-height: 25px;
+        }
+        
+        /* --- Modal/Popup สำหรับแสดงผลลัพธ์ --- */
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 1;
+            transition: opacity 0.3s ease;
+        }
+
+        .hidden-modal {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            transform: scale(1);
+            transition: transform 0.3s ease;
+        }
+
+        .hidden-modal .modal-content {
+            transform: scale(0.8);
+        }
+
+        #modal-message {
+            font-size: 24px;
+            margin-bottom: 20px;
+            color: var(--dark-text);
+        }
+
+        #modal-new-game {
+            max-width: 200px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>เกมส์ Tic Tac Toe (OX)</h1>
+
+        <div id="settings-screen" class="screen active">
+            <h2>เลือกโหมดการเล่น</h2>
+            <button id="mode-player" class="setting-button">เล่นกับคน</button>
+            <button id="mode-bot" class="setting-button">เล่นกับบอท</button>
+
+            <div id="difficulty-settings" class="hidden">
+                <h3 class="mt-20">เลือกระดับความยากของบอท:</h3>
+                <button class="difficulty-button" data-level="easy">ง่าย</button>
+                <button class="difficulty-button" data-level="medium">ปานกลาง</button>
+                <button class="difficulty-button" data-level="hard">ยาก</button>
+            </div>
+        </div>
+
+        <div id="game-screen" class="screen hidden">
+            <div id="status-message"></div>
+            <div id="board" class="board">
+                <div class="cell" data-index="0"></div>
+                <div class="cell" data-index="1"></div>
+                <div class="cell" data-index="2"></div>
+                <div class="cell" data-index="3"></div>
+                <div class="cell" data-index="4"></div>
+                <div class="cell" data-index="5"></div>
+                <div class="cell" data-index="6"></div>
+                <div class="cell" data-index="7"></div>
+                <div class="cell" data-index="8"></div>
+            </div>
+            
+            <button id="reset-button" class="reset-button mt-20">เริ่มเกมใหม่</button>
+        </div>
+    </div>
+
+    <div id="result-modal" class="modal-overlay hidden-modal">
+        <div class="modal-content">
+            <h2 id="modal-message"></h2>
+            <button id="modal-new-game" class="reset-button">เริ่มใหม่</button>
+        </div>
+    </div>
+
+    <script>
+        /* --- JavaScript (script.js) --- */
+        document.addEventListener('DOMContentLoaded', () => {
+            const cells = document.querySelectorAll('.cell');
+            const statusMessage = document.getElementById('status-message');
+            const resetButton = document.getElementById('reset-button');
+            
+            // Elements สำหรับหน้าจอตั้งค่า
+            const settingsScreen = document.getElementById('settings-screen');
+            const gameScreen = document.getElementById('game-screen');
+            const modePlayerButton = document.getElementById('mode-player');
+            const modeBotButton = document.getElementById('mode-bot');
+            const difficultySettings = document.getElementById('difficulty-settings');
+            const difficultyButtons = document.querySelectorAll('.difficulty-button');
+
+            // Elements สำหรับ Modal Popup
+            const resultModal = document.getElementById('result-modal');
+            const modalMessage = document.getElementById('modal-message');
+            const modalNewGameButton = document.getElementById('modal-new-game');
+
+            let board = ["", "", "", "", "", "", "", "", ""];
+            let currentPlayer = "X";
+            let gameActive = true;
+            let isBotMode = false;
+            let difficultyLevel = 'easy'; // easy, medium, hard
+
+            const winningConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8], // แนวนอน
+                [0, 3, 6], [1, 4, 7], [2, 5, 8], // แนวตั้ง
+                [0, 4, 8], [2, 4, 6]             // แนวทะแยง
+            ];
+
+            // --- การจัดการ UI และการตั้งค่าเริ่มต้น ---
+
+            modePlayerButton.addEventListener('click', () => {
+                isBotMode = false;
+                startGame();
+            });
+
+            modeBotButton.addEventListener('click', () => {
+                isBotMode = true;
+                modeBotButton.classList.add('selected');
+                modePlayerButton.classList.remove('selected');
+                difficultySettings.classList.remove('hidden');
+            });
+
+            difficultyButtons.forEach(button => {
+                button.addEventListener('click', (e) => {
+                    difficultyLevel = e.target.getAttribute('data-level');
+                    difficultyButtons.forEach(btn => btn.classList.remove('selected'));
+                    e.target.classList.add('selected');
+                    startGame();
+                });
+            });
+
+            resetButton.addEventListener('click', resetGame);
+            // ปุ่มเริ่มใหม่ใน Modal จะ reset เกมและซ่อน Modal
+            modalNewGameButton.addEventListener('click', () => {
+                resultModal.classList.add('hidden-modal');
+                resetGame();
+            });
+
+
+            function startGame() {
+                settingsScreen.classList.add('hidden');
+                gameScreen.classList.remove('hidden');
+                resetGame();
+            }
+
+            // --- ตรรกะเกม ---
+
+            function handleCellPlayed(clickedCell, clickedCellIndex) {
+                if (board[clickedCellIndex] !== "" || !gameActive) {
+                    return;
+                }
+
+                board[clickedCellIndex] = currentPlayer;
+                clickedCell.innerHTML = currentPlayer;
+                
+                if (handleResultValidation()) {
+                    return;
+                }
+
+                changePlayer();
+                
+                if (isBotMode && gameActive && currentPlayer === "O") {
+                    setTimeout(botMove, 500); // ดีเลย์ให้ดูเหมือนบอทกำลังคิด
+                }
+            }
+
+            function handleResultValidation() {
+                let roundWon = false;
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const winCondition = winningConditions[i];
+                    let a = board[winCondition[0]];
+                    let b = board[winCondition[1]];
+                    let c = board[winCondition[2]];
+
+                    if (a === "" || b === "" || c === "") {
+                        continue;
+                    }
+                    if (a === b && b === c) {
+                        roundWon = true;
+                        // เน้นช่องที่ชนะ
+                        winCondition.forEach(index => {
+                            cells[index].classList.add('win');
+                        });
+                        break;
+                    }
+                }
+
+                if (roundWon) {
+                    const message = `ผู้เล่น ${currentPlayer} ชนะ! 🎉`;
+                    statusMessage.innerHTML = message;
+                    gameActive = false;
+                    // แสดง Modal
+                    modalMessage.innerHTML = message;
+                    resultModal.classList.remove('hidden-modal');
+                    return true;
+                }
+
+                // ตรวจสอบเสมอ
+                if (!board.includes("")) {
+                    const message = `เกมเสมอ! 🤝`;
+                    statusMessage.innerHTML = message;
+                    gameActive = false;
+                    // แสดง Modal
+                    modalMessage.innerHTML = message;
+                    resultModal.classList.remove('hidden-modal');
+                    return true;
+                }
+
+                return false;
+            }
+
+            function changePlayer() {
+                currentPlayer = currentPlayer === "X" ? "O" : "X";
+                if (gameActive) {
+                    statusMessage.innerHTML = `ตาของ: ${currentPlayer}`;
+                }
+            }
+
+            function resetGame() {
+                board = ["", "", "", "", "", "", "", "", ""];
+                gameActive = true;
+                currentPlayer = "X";
+                statusMessage.innerHTML = `ตาของ: ${currentPlayer}`;
+                
+                cells.forEach(cell => {
+                    cell.innerHTML = "";
+                    cell.classList.remove('win');
+                });
+
+                // ตรวจสอบให้แน่ใจว่า Modal ถูกซ่อน
+                resultModal.classList.add('hidden-modal'); 
+
+                // หากเป็นโหมดบอทและบอทได้เล่นก่อน (ไม่ควรเกิดขึ้นถ้า X เริ่ม) ให้ X เริ่มใหม่
+                if (isBotMode && currentPlayer === "O") {
+                    changePlayer(); // ให้ X เริ่ม
+                }
+            }
+
+            cells.forEach((cell, index) => {
+                cell.addEventListener('click', () => handleCellPlayed(cell, index));
+            });
+
+            // --- AI สำหรับบอท (Player 'O') ---
+
+            function botMove() {
+                if (!gameActive || currentPlayer !== "O") return;
+
+                let moveIndex = -1;
+                const availableMoves = board.map((val, index) => val === "" ? index : -1).filter(index => index !== -1);
+
+                if (availableMoves.length === 0) return;
+
+                if (difficultyLevel === 'hard') {
+                    moveIndex = findBestMove(board, "O");
+                } else if (difficultyLevel === 'medium') {
+                    // โอกาส 70% ใช้ AI ที่ดี, 30% สุ่ม
+                    if (Math.random() < 0.7) {
+                        moveIndex = findBestMove(board, "O");
+                    } else {
+                        moveIndex = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+                    }
+                } else { // easy: สุ่ม 100%
+                    moveIndex = availableMoves[Math.floor(Math.random() * availableMoves.length)];
+                }
+
+                if (moveIndex !== -1) {
+                    handleCellPlayed(cells[moveIndex], moveIndex);
+                }
+            }
+
+            // Minimax Algorithm (สำหรับระดับ ยาก และ ปานกลาง)
+            function checkWin(currentBoard, player) {
+                return winningConditions.some(condition => {
+                    return condition.every(index => currentBoard[index] === player);
+                });
+            }
+
+            function minimax(currentBoard, depth, isMaximizing) {
+                if (checkWin(currentBoard, "O")) return 10 - depth;
+                if (checkWin(currentBoard, "X")) return depth - 10;
+                if (!currentBoard.includes("")) return 0; // เสมอ
+
+                const availableMoves = currentBoard.map((val, index) => val === "" ? index : -1).filter(index => index !== -1);
+
+                if (isMaximizing) { // O's turn (Maximizer)
+                    let bestScore = -Infinity;
+                    availableMoves.forEach(index => {
+                        currentBoard[index] = "O";
+                        let score = minimax(currentBoard, depth + 1, false);
+                        currentBoard[index] = ""; // Undo move
+                        bestScore = Math.max(score, bestScore);
+                    });
+                    return bestScore;
+                } else { // X's turn (Minimizer)
+                    let bestScore = Infinity;
+                    availableMoves.forEach(index => {
+                        currentBoard[index] = "X";
+                        let score = minimax(currentBoard, depth + 1, true);
+                        currentBoard[index] = ""; // Undo move
+                        bestScore = Math.min(score, bestScore);
+                    });
+                    return bestScore;
+                }
+            }
+
+            function findBestMove(currentBoard, player) {
+                let bestScore = player === "O" ? -Infinity : Infinity;
+                let bestMove = -1;
+                const availableMoves = currentBoard.map((val, index) => val === "" ? index : -1).filter(index => index !== -1);
+                
+                availableMoves.forEach(index => {
+                    currentBoard[index] = player;
+                    let score = minimax(currentBoard, 0, player !== "O"); // หากบอท (O) กำลังหาตา, ตาถัดไปคือ X (Minimizing)
+                    currentBoard[index] = ""; // Undo move
+
+                    if (player === "O") {
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = index;
+                        }
+                    } else { // หากต้องการหาตาที่ดีที่สุดสำหรับ X (ใช้ในการป้องกันของ O)
+                        if (score < bestScore) {
+                            bestScore = score;
+                            bestMove = index;
+                        }
+                    }
+                });
+                return bestMove;
+            }
+
+            // แสดงหน้าจอตั้งค่าเริ่มต้น
+            statusMessage.innerHTML = "กรุณาเลือกโหมดการเล่น";
+        });
+    </script>
+</body>
+</html>
